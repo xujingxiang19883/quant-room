@@ -1,0 +1,39 @@
+name: Publish Quant Room Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: quant-room-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Refresh the public progress backup
+        id: snapshot
+        run: node .github/scripts/refresh-progress-snapshot.mjs daily/progress-snapshot.js
+      - uses: actions/configure-pages@v5
+        if: steps.snapshot.outputs.deploy == 'true'
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.snapshot.outputs.deploy == 'true'
+        with:
+          path: .
+      - uses: actions/deploy-pages@v4
+        if: steps.snapshot.outputs.deploy == 'true'
+        id: deployment
